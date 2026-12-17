@@ -112,6 +112,10 @@ window.CX = window.CX || {};
     app.status = status;
     app.history.push({ status, date: CX.TODAY, by: by || CX.me().name });
     CX.db.activity.unshift({ icon: 'kanban', tone: CX.APP[status].tone === 'neutral' ? 'brand' : CX.APP[status].tone, text: CX.fullName(CX.find('candidates', app.candidateId)) + ' moved to ' + CX.APP[status].label, sub: CX.find('jobs', app.jobId).title + ' · just now' });
+    // tell the candidate, in candidate-friendly wording (internal reviewers are not disclosed)
+    const job = CX.find('jobs', app.jobId).title;
+    const msg = { review: ['Your application is being reviewed', 'info', 'clock'], interview: ['You’ve been invited to interview', 'accent', 'calendar'], accepted: ['Congratulations — you’ve received an offer', 'success', 'check-circle'], rejected: ['Update on your application', 'neutral', 'info'], applied: ['Your application was received', 'brand', 'file-text'] }[status];
+    if (msg && !app.withdrawn) CX.notify('c' + app.candidateId, { title: msg[0], text: job, tone: msg[1], icon: msg[2], href: '#/portal/applications' });
     CX.save();
     return true;
   };
@@ -126,5 +130,4 @@ window.CX = window.CX || {};
       satisfaction: list.length ? Math.round(list.filter(r => r.overall >= 4).length / list.length * 100) : 0 };
   };
 
-  CX.me = () => ({ name: CX.db.settings.profile.first + ' ' + CX.db.settings.profile.last, role: CX.db.settings.profile.title });
 })();

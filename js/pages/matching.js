@@ -5,22 +5,27 @@
   const target = (type, id) => { const t = type === 'job' ? CX.find('jobs', id) : CX.find('missions', id); return t ? { type, id: t.id, title: t.title, skills: t.skills, obj: t, sub: type === 'job' ? t.department + ' · ' + t.status : CX.find('clients', t.clientId).name + ' · ' + t.status } : null; };
   const poolOf = (p) => p === 'consultants' ? CX.db.consultants : CX.db.candidates;
   const personHref = (p, pool) => (pool === 'consultants' ? '#/consultants/' : '#/candidates/') + p.id;
+  /* role scope: HR ranks candidates for job offers, Managers rank consultants for missions */
+  const scope = () => ({ types: [CX.can('match.jobs') && 'job', CX.can('match.missions') && 'mission'].filter(Boolean), pools: [CX.can('match.jobs') && 'candidates', CX.can('match.missions') && 'consultants'].filter(Boolean) });
+  const pick = (val, list) => list.includes(val) ? val : list[0];
+  const segIf = (opts, cur, attr) => opts.length > 1 ? CX.seg(opts, cur, attr) : '';
   const qs = (o) => '?' + Object.keys(o).filter(k => o[k] !== '' && o[k] != null).map(k => k + '=' + encodeURIComponent(o[k])).join('&');
 
   /* ---------------- setup ---------------- */
-  CX.route('/matching', { nav: 'matching', crumbs: [['Skills & Matching', '#/skills'], ['Candidate Matching']], render(el, ctx) {
+  CX.route('/matching', { nav: 'matching', crumbs: () => [['Skills & Matching', '#/skills'], [CX.is('manager') ? 'Consultant Matching' : 'Candidate Matching']], render(el, ctx) {
     const d = CX.db;
-    const st = { type: ctx.query.type || 'job', id: +ctx.query.id || 0, pool: ctx.query.pool || '', min: ctx.query.min || '0', mand: ctx.query.mand === '1', avail: ctx.query.avail === '1' };
+    const sc = scope();
+    const st = { type: pick(ctx.query.type, sc.types), id: +ctx.query.id || 0, pool: ctx.query.pool && sc.pools.includes(ctx.query.pool) ? ctx.query.pool : '', min: ctx.query.min || '0', mand: ctx.query.mand === '1', avail: ctx.query.avail === '1' };
     function draw() {
       const list = st.type === 'job' ? d.jobs.filter(j => j.status !== 'Closed') : d.missions.filter(m => m.status !== 'Completed');
       if (!list.some(x => x.id === st.id)) st.id = list[0].id;
-      const pool = st.pool || (st.type === 'job' ? 'candidates' : 'consultants');
+      const pool = pick(st.pool || (st.type === 'job' ? 'candidates' : 'consultants'), sc.pools);
       const t = target(st.type, st.id);
       const preview = S.rank(t.skills, poolOf(pool), { min: +st.min, mandatoryOnly: st.mand }).filter(r => !(st.avail && pool === 'consultants' && S.status(r.person) !== 'Available'));
-      el.innerHTML = CX.pageHeader('Candidate Matching', 'Rank candidates or consultants against the skills a job offer or mission requires. Scores are computed locally from weighted skill levels.', CX.linkBtn('Skills catalog', '#/skills', 'btn-outline', 'award')) +
-        '<div class="grid g-main-aside"><div class="stack"><div class="card"><div class="form-section">' + CX.cardHead('1 · What are you staffing?') + CX.seg([{ id: 'job', icon: 'briefcase', label: 'Job offer' }, { id: 'mission', icon: 'folder', label: 'Client mission' }], st.type, 'data-type') +
+      el.innerHTML = CX.pageHeader(CX.is('manager') ? 'Consultant Matching' : 'Candidate Matching', (CX.is('manager') ? 'Rank consultants against the skills a client mission requires.' : 'Rank candidates against the skills a job offer requires.') + ' Scores are computed locally from weighted skill levels.', CX.linkBtn('Skills catalog', '#/skills', 'btn-outline', 'award')) +
+        '<div class="grid g-main-aside"><div class="stack"><div class="card"><div class="form-section">' + CX.cardHead('1 · What are you staffing?') + segIf([{ id: 'job', icon: 'briefcase', label: 'Job offer' }, { id: 'mission', icon: 'folder', label: 'Client mission' }].filter(o => sc.types.includes(o.id)), st.type, 'data-type') +
         '<div class="grid g-2">' + list.map(x => { const tt = target(st.type, x.id); return '<button type="button" class="select-card' + (x.id === st.id ? ' active' : '') + '" data-target="' + x.id + '"><span class="ib ib-36 tone-' + (st.type === 'job' ? 'brand' : 'info') + '">' + I(st.type === 'job' ? 'briefcase' : 'folder', 16) + '</span><span class="cell-title"><b class="truncate">' + esc(tt.title) + '</b><span class="truncate">' + esc(tt.sub) + ' · ' + CX.plural(tt.skills.length, 'skill') + '</span></span></button>'; }).join('') + '</div></div></div>' +
-        '<div class="card"><div class="form-section">' + CX.cardHead('2 · Who should be ranked?') + CX.seg([{ id: 'candidates', icon: 'users', label: 'Candidates (' + d.candidates.length + ')' }, { id: 'consultants', icon: 'user-check', label: 'Consultants (' + d.consultants.length + ')' }], pool, 'data-pool') +
+        '<div class="card"><div class="form-section">' + CX.cardHead('2 · Who should be ranked?') + (sc.pools.length > 1 ? CX.seg([{ id: 'candidates', icon: 'users', label: 'Candidates (' + d.candidates.length + ')' }, { id: 'consultants', icon: 'user-check', label: 'Consultants (' + d.consultants.length + ')' }], pool, 'data-pool') : '<div class="t-sm c-2">' + I(pool === 'candidates' ? 'users' : 'user-check', 14) + ' ' + (pool === 'candidates' ? d.candidates.length + ' candidates in the talent pool' : d.consultants.length + ' consultants on the bench and on missions') + '</div>') +
         '<div class="form-grid"><div class="field"><label for="min">Minimum score: <b id="minv">' + st.min + '%</b></label><input id="min" type="range" min="0" max="100" step="5" value="' + st.min + '" style="accent-color:var(--action-secondary)"></div>' +
         '<div class="col gap-12" style="justify-content:flex-end">' + CX.f.switch('mand', 'Only profiles meeting every mandatory skill', st.mand) + (pool === 'consultants' ? CX.f.switch('avail', 'Only consultants available today', st.avail) : '') + '</div></div></div></div>' +
         '<div class="card">' + CX.cardHead('Requirements for ' + t.title, 'Edit them on the ' + (st.type === 'job' ? 'job offer' : 'mission'), '<a class="t-sm fw-500" href="#/' + (st.type === 'job' ? 'jobs' : 'missions') + '/' + t.id + '/edit">Edit</a>') + CX.skillList(t.skills, true) + '</div></div>' +
@@ -41,9 +46,9 @@
 
   /* ---------------- results ---------------- */
   CX.route('/matching/results', { nav: 'results', crumbs: [['Skills & Matching', '#/skills'], ['Matching Results']], render(el, ctx) {
-    const q = ctx.query, type = q.type || 'job', t = target(type, q.id || 1);
+    const q = ctx.query, sc = scope(), type = pick(q.type, sc.types), t = target(type, q.id || (type === 'job' ? 1 : (CX.db.missions.find(m => m.status !== 'Completed') || {}).id));
     if (!t) { el.innerHTML = '<div class="card">' + CX.empty('target', 'Nothing to match', 'This job offer or mission no longer exists.', '<a class="btn btn-primary" href="#/matching">New matching</a>') + '</div>'; return; }
-    const pool = q.pool || (type === 'job' ? 'candidates' : 'consultants');
+    const pool = pick(q.pool || (type === 'job' ? 'candidates' : 'consultants'), sc.pools);
     let ranked = S.rank(t.skills, poolOf(pool), { min: +(q.min || 0), mandatoryOnly: q.mand === '1' });
     if (q.avail === '1' && pool === 'consultants') ranked = ranked.filter(r => S.status(r.person) === 'Available');
     const selected = new Set((sessionStorage.getItem('consultia.cmp.' + type + t.id + pool) || '').split(',').filter(Boolean).map(Number));
@@ -55,7 +60,7 @@
       '<button type="button" class="btn btn-primary" id="cmp" ' + (selected.size < 2 ? 'disabled' : '') + '>' + I('scale', 16) + 'Compare (' + selected.size + ')</button>') +
       '<div class="grid g-4">' + CX.kpi('Best score', (ranked[0] ? ranked[0].score : 0) + '%', 'award', null, ranked[0] ? CX.fullName(ranked[0].person) : '—', 'success') + CX.kpi('Average score', (ranked.length ? Math.round(ranked.reduce((s, r) => s + r.score, 0) / ranked.length) : 0) + '%', 'target', null, 'Across ranked profiles') +
       CX.kpi('Meet all mandatory', ranked.filter(r => !r.mandatoryMissing.length).length, 'check-circle', null, 'of ' + ranked.length, 'accent') + CX.kpi('High matches', ranked.filter(r => r.score >= 85).length, 'sparkles', null, 'Score ≥ 85%', 'info') + '</div>' +
-      '<div class="grid g-main-aside"><div class="col gap-12"><div class="row between wrap"><div class="t-h3">Ranking</div><div class="row gap-8">' + CX.seg([{ id: 'candidates', label: 'Candidates' }, { id: 'consultants', label: 'Consultants' }], pool, 'data-pool') + '</div></div>' +
+      '<div class="grid g-main-aside"><div class="col gap-12"><div class="row between wrap"><div class="t-h3">Ranking</div><div class="row gap-8">' + segIf([{ id: 'candidates', label: 'Candidates' }, { id: 'consultants', label: 'Consultants' }].filter(o => sc.pools.includes(o.id)), pool, 'data-pool') + '</div></div>' +
       '<div class="t-cap c-3">Tick 2–3 profiles to compare them side by side.</div>' +
       (ranked.length ? ranked.map((r, i) => CX.rankCard(r, i, personHref(r.person, pool), t.skills, { select: true, selected: selected.has(r.person.id), extra: extra(r.person),
         action: pool === 'consultants' && type === 'mission' && t.obj.status !== 'Completed' ? '<a class="btn btn-primary btn-sm" href="#/assignments/new?mission=' + t.id + '&consultant=' + r.person.id + '">Assign</a>' : '' })).join('') : '<div class="card">' + CX.empty('search', 'No profiles match', 'Lower the minimum score or relax the filters.', '<a class="btn btn-outline" href="#/matching' + qs({ type, id: t.id, pool }) + '">Adjust criteria</a>') + '</div>') + '</div>' +
@@ -80,14 +85,14 @@
 
   /* ---------------- comparison ---------------- */
   CX.route('/matching/compare', { nav: 'results', crumbs: [['Skills & Matching', '#/skills'], ['Matching Results', '#/matching/results'], ['Compare']], render(el, ctx) {
-    const q = ctx.query, type = q.type || 'job', t = target(type, q.id || 1), pool = q.pool || 'candidates';
+    const q = ctx.query, sc = scope(), type = pick(q.type, sc.types), t = target(type, q.id || 1), pool = pick(q.pool, sc.pools);
     const people = (q.ids || '').split(',').map(Number).map(id => poolOf(pool).find(p => p.id === id)).filter(Boolean);
     if (!t || people.length < 2) { el.innerHTML = '<div class="card">' + CX.empty('scale', 'Pick profiles to compare', 'Select 2 or 3 profiles on the matching results page.', '<a class="btn btn-primary" href="#/matching/results' + qs({ type, id: q.id, pool }) + '">Back to results</a>') + '</div>'; return; }
     const res = people.map(p => S.match(t.skills, p.skills)), best = Math.max(...res.map(r => r.score));
     const cols = 'minmax(170px,1.1fr) repeat(' + people.length + ', minmax(170px,1fr))';
     const cell = (it) => '<div class="row gap-8">' + (it.status === 'match' ? '<span class="ib ib-28 tone-success">' + I('check', 14) + '</span>' : it.status === 'partial' ? '<span class="ib ib-28 tone-warning">' + I('minus', 14) + '</span>' : '<span class="ib ib-28 tone-danger">' + I('x', 14) + '</span>') +
       '<span class="col"><span class="t-sm fw-500">' + (it.level ? CX.LEVELS[it.level] : 'Missing') + '</span><span class="t-cap c-3">' + it.points + ' / ' + it.weight + ' pts</span></span></div>';
-    el.innerHTML = CX.pageHeader('Candidate comparison', 'For <a class="fw-500" href="#/' + (type === 'job' ? 'jobs' : 'missions') + '/' + t.id + '">' + esc(t.title) + '</a>', CX.btn('Export', 'btn-outline', 'id="cx"', 'download'), ['#/matching/results' + qs({ type, id: t.id, pool }), 'Back to results']) +
+    el.innerHTML = CX.pageHeader(pool === 'consultants' ? 'Consultant comparison' : 'Candidate comparison', 'For <a class="fw-500" href="#/' + (type === 'job' ? 'jobs' : 'missions') + '/' + t.id + '">' + esc(t.title) + '</a>', CX.btn('Export', 'btn-outline', 'id="cx"', 'download'), ['#/matching/results' + qs({ type, id: t.id, pool }), 'Back to results']) +
       '<div class="card">' + CX.cardHead('Overall scores') + '<div id="cmp-ch"></div></div>' +
       '<div class="table-scroll"><div class="cmp-grid" style="grid-template-columns:' + cols + ';min-width:' + (190 + people.length * 190) + 'px"><div class="h">Profile</div>' +
       people.map((p, i) => '<div class="h col gap-8" style="align-items:flex-start">' + CX.person(CX.fullName(p), p.title, p.id, 'sm', personHref(p, pool)) + '<div class="row gap-8">' + CX.ring(res[i].score, 48, 5) + (res[i].score === best ? CX.badge('Best match', 'success') : '') + '</div></div>').join('') +

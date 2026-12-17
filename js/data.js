@@ -45,11 +45,12 @@ window.CX = window.CX || {};
     ];
 
     const users = [
-      { id: 1, name: 'Sarah Mansour', role: 'Project Manager', email: 'sarah.mansour@consultia.io' },
-      { id: 2, name: 'Nour Ksouri', role: 'Recruitment Manager', email: 'nour.ksouri@consultia.io' },
-      { id: 3, name: 'Hichem Ben Salah', role: 'Technical Lead', email: 'hichem.bensalah@consultia.io' },
-      { id: 4, name: 'Asma Kefi', role: 'HR Specialist', email: 'asma.kefi@consultia.io' },
-      { id: 5, name: 'Rami Toumi', role: 'Administrator', email: 'rami.toumi@consultia.io' }
+      // access = which interface the user signs in to: 'hr' (HR Manager) or 'manager' (Manager)
+      { id: 1, name: 'Sarah Mansour', role: 'Project Manager', access: 'manager', email: 'sarah.mansour@consultia.io' },
+      { id: 2, name: 'Nour Ksouri', role: 'HR Manager', access: 'hr', email: 'nour.ksouri@consultia.io' },
+      { id: 3, name: 'Hichem Ben Salah', role: 'Technical Lead', access: 'manager', email: 'hichem.bensalah@consultia.io' },
+      { id: 4, name: 'Asma Kefi', role: 'HR Specialist', access: 'hr', email: 'asma.kefi@consultia.io' },
+      { id: 5, name: 'Rami Toumi', role: 'Administrator', access: 'manager', email: 'rami.toumi@consultia.io' }
     ];
 
     // id, first, last, title, location, years, skills, status, source, created
@@ -260,13 +261,18 @@ window.CX = window.CX || {};
       R(11, 3, 3, 4, 4, 4, 5, '2026-11-02', 'Dr. Lotfi Gaaloul', 'Discovery workshops were excellent — looking forward to the build phase.')
     ];
 
+    // aud = who sees the notification: 'hr', 'manager' or 'c<candidateId>'
     const notifications = [
-      { id: 1, icon: 'kanban', tone: 'accent', title: 'Yasmine Trabelsi moved to Interview', text: 'Data Engineer · by Nour Ksouri', time: '12 min ago', read: false, href: '#/applications' },
-      { id: 2, icon: 'calendar', tone: 'brand', title: 'Interview tomorrow at 10:00', text: 'Yasmine Trabelsi · Technical · Video', time: '1 h ago', read: false, href: '#/interviews/3' },
-      { id: 3, icon: 'alert', tone: 'warning', title: 'Job offer closing in 5 days', text: 'Angular Front-end Developer', time: '3 h ago', read: false, href: '#/jobs/4' },
-      { id: 4, icon: 'star', tone: 'warning', title: 'Horizon Telecom left a 5★ review', text: 'Kubernetes Platform', time: '5 d ago', read: true, href: '#/reviews/7' },
-      { id: 5, icon: 'link', tone: 'success', title: 'Ahmed Ben Ali assigned', text: 'ERP Cloud Migration · from Jan 06', time: '6 d ago', read: true, href: '#/assignments' },
-      { id: 6, icon: 'folder', tone: 'info', title: 'Mission “ERP Cloud Migration” created', text: 'TechNova Solutions', time: '1 w ago', read: true, href: '#/missions/1' }
+      { id: 1, aud: 'hr', icon: 'kanban', tone: 'accent', title: 'Yasmine Trabelsi moved to Interview', text: 'Data Engineer · by Nour Ksouri', time: '12 min ago', read: false, href: '#/applications' },
+      { id: 2, aud: 'hr', icon: 'calendar', tone: 'brand', title: 'Interview tomorrow at 10:00', text: 'Yasmine Trabelsi · Technical · Video', time: '1 h ago', read: false, href: '#/interviews/3' },
+      { id: 3, aud: 'hr', icon: 'alert', tone: 'warning', title: 'Job offer closing in 5 days', text: 'Angular Front-end Developer', time: '3 h ago', read: false, href: '#/jobs/4' },
+      { id: 4, aud: 'manager', icon: 'star', tone: 'warning', title: 'Horizon Telecom left a 5★ review', text: 'Kubernetes Platform', time: '5 d ago', read: false, href: '#/reviews/7' },
+      { id: 5, aud: 'manager', icon: 'link', tone: 'success', title: 'Ahmed Ben Ali assigned', text: 'ERP Cloud Migration · from Jan 06', time: '6 d ago', read: true, href: '#/assignments' },
+      { id: 6, aud: 'manager', icon: 'folder', tone: 'info', title: 'Mission “ERP Cloud Migration” created', text: 'TechNova Solutions', time: '1 w ago', read: true, href: '#/missions/1' },
+      { id: 7, aud: 'manager', icon: 'alert', tone: 'warning', title: 'Mission “Core Banking Upgrade” needs 1 more consultant', text: 'Banque Atlas · starts staffing review', time: '2 h ago', read: false, href: '#/missions' },
+      { id: 8, aud: 'c2', icon: 'calendar', tone: 'brand', title: 'Technical interview tomorrow at 10:00', text: 'Data Engineer · Video call (Microsoft Teams)', time: '1 h ago', read: false, href: '#/portal/interviews' },
+      { id: 9, aud: 'c2', icon: 'kanban', tone: 'accent', title: 'Your application moved to Interview', text: 'Data Engineer', time: '2 d ago', read: false, href: '#/portal/applications' },
+      { id: 10, aud: 'c2', icon: 'sparkles', tone: 'success', title: 'New job that matches your profile', text: 'Data Engineer · 100% skill match', time: '5 d ago', read: true, href: '#/portal/jobs' }
     ];
 
     const activity = [
@@ -278,20 +284,24 @@ window.CX = window.CX || {};
     ];
 
     const settings = {
-      profile: { first: 'Sarah', last: 'Mansour', title: 'Project Manager', email: 'sarah.mansour@consultia.io', phone: '+216 22 418 905', location: 'Tunis, Tunisia', bio: 'Project manager staffing consulting missions for banking and technology clients.', language: 'English', timezone: 'Africa/Tunis (GMT+1)' },
+      // staff profiles, keyed by user id (CX.profile() creates the others on first sign-in)
+      profiles: {
+        1: { first: 'Sarah', last: 'Mansour', title: 'Project Manager', email: 'sarah.mansour@consultia.io', phone: '+216 22 418 905', location: 'Tunis, Tunisia', bio: 'Project manager staffing consulting missions for banking and technology clients.', language: 'English', timezone: 'Africa/Tunis (GMT+1)' },
+        2: { first: 'Nour', last: 'Ksouri', title: 'HR Manager', email: 'nour.ksouri@consultia.io', phone: '+216 98 512 330', location: 'Tunis, Tunisia', bio: 'HR manager leading recruitment for engineering and data roles.', language: 'English', timezone: 'Africa/Tunis (GMT+1)' }
+      },
       company: { name: 'Consultia Consulting', legal: 'Consultia SARL', taxId: '1789456/A/M/000', industry: 'IT Consulting', size: '51–200 employees', address: 'Immeuble Carthage, Les Berges du Lac 1, Tunis', website: 'consultia.io', currency: 'TND', weekStart: 'Monday', matchingThreshold: 70 },
       notifications: { email_apps: true, email_interviews: true, email_assign: true, email_reviews: false, push_apps: true, push_interviews: true, push_assign: false, push_reviews: true, digest: 'Daily' },
       security: { twoFactor: true, sessions: [{ device: 'Chrome · Fedora Linux', where: 'Tunis, TN', when: 'Current session', current: true }, { device: 'Safari · iPhone 15', where: 'Tunis, TN', when: '2 hours ago' }, { device: 'Edge · Windows 11', where: 'Sousse, TN', when: 'Dec 10, 2026' }] },
       preferences: { aiExplanations: true, density: 'Comfortable', dateFormat: 'MMM DD, YYYY', startPage: 'Dashboard', sidebarCollapsed: false }
     };
 
-    return { version: 3, skills, categories, users, candidates, jobs, applications, interviews, clients, missions, consultants, assignments, reviews, notifications, activity, settings };
+    return { version: 4, skills, categories, users, candidates, jobs, applications, interviews, clients, missions, consultants, assignments, reviews, notifications, activity, settings };
   }
 
-  const KEY = 'consultia.db.v3';
+  const KEY = 'consultia.db.v4';
   CX.seed = seed;
   CX.load = function () {
-    try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.version === 3) return d; } } catch (e) { /* storage unavailable */ }
+    try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.version === 4) return d; } } catch (e) { /* storage unavailable */ }
     return seed();
   };
   CX.db = CX.load();

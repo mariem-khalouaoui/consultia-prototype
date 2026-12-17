@@ -593,3 +593,31 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; line-height
   .step-lbl:not(.cur) { display: none; }
   .cal .chip { padding: 0 4px; font-size: 10px; }
 }
+
+/* --- roles --- */
+.role-chip { display: flex; align-items: center; gap: 8px; margin: 4px 4px 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.06); color: #C7CCF9; font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.app.collapsed .role-chip span { display: none; }
+.app.collapsed .role-chip { justify-content: center; padding: 6px 0; }
+.demo-acc { align-items: center; padding: 10px 12px; }
+.demo-acc .ib { flex: none; }
+/* candidate portal */
+.job-card { display: flex; gap: 16px; align-items: flex-start; }
+.job-card .grow { min-width: 0; }
+.chip.have { background: var(--bg-success); color: var(--text-success); }
+.chip.gap { background: var(--bg-warning); color: var(--text-warning); }
+.chip.miss { background: var(--bg-danger); color: var(--text-danger); }
+.tracker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tracker .st { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-tertiary); min-width: 0; }
+.tracker .st i { display: block; height: 6px; border-radius: 99px; background: var(--chart-track); }
+.tracker .st.done i { background: var(--action-secondary); }
+.tracker .st.cur { color: var(--text-primary); font-weight: 600; }
+.tracker .st.cur i { background: var(--chart-2); }
+.tracker .st.bad i { background: var(--status-danger); }
+.tracker .st.good i { background: var(--status-success); }
+.portal-hero { background: linear-gradient(120deg, var(--action-primary), #4338CA 60%, #7C3AED); color: #fff; border: 0; }
+.portal-hero .c-3, .portal-hero .t-cap { color: rgba(255,255,255,.75); }
+@media (max-width: 767px) { .job-card { flex-direction: column; } .tracker .st span { display: none; } .tracker .st.cur span { display: block; } .tracker { grid-template-columns: repeat(4, 1fr); } }
+.icon-btn.active { color: var(--action-secondary); border-color: var(--action-secondary); }
+.icon-btn.active svg { fill: currentColor; }
+details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: '▸ '; color: var(--text-tertiary); } details[open] > summary::before { content: '▾ '; }

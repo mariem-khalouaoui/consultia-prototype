@@ -17,20 +17,84 @@
     '<span class="trail"><button type="button" class="icon-btn ghost xs" data-reveal aria-label="Show password">' + I('eye', 16) + '</button></span></div><span class="err"></span></div>';
   const bindReveal = (el) => CX.on(el, 'click', '[data-reveal]', (e, b) => { const inp = b.closest('.input-icon').querySelector('input'); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.innerHTML = I(show ? 'eye-off' : 'eye', 16); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); });
 
+  /* demo accounts — one per actor */
+  const DEMO = [
+    { role: 'hr', email: 'nour.ksouri@consultia.io', name: 'Nour Ksouri', what: 'Recruitment: jobs, candidates, interviews', icon: 'users', tone: 'brand' },
+    { role: 'manager', email: 'sarah.mansour@consultia.io', name: 'Sarah Mansour', what: 'Delivery: missions, staffing, reviews', icon: 'folder', tone: 'info' },
+    { role: 'candidate', email: 'yasmine.trabelsi@mail.com', name: 'Yasmine Trabelsi', what: 'Portal: jobs, applications, interviews', icon: 'user', tone: 'accent' }
+  ];
+  /* find the account behind an email: a staff user (HR Manager / Manager) or a candidate */
+  CX.accountFor = (email) => {
+    email = (email || '').trim().toLowerCase();
+    const u = CX.db.users.find(x => x.email.toLowerCase() === email && x.access);
+    if (u) return { role: u.access, id: u.id };
+    const c = CX.db.candidates.find(x => (x.email || '').toLowerCase() === email && x.status !== 'Deleted');
+    return c ? { role: 'candidate', id: c.id } : null;
+  };
+  /* after sign-in: the page the user was trying to open, else their start page */
+  const landing = () => {
+    const next = sessionStorage.getItem('consultia.next'); sessionStorage.removeItem('consultia.next');
+    if (next && CX.allowed(next)) return next;
+    if (CX.is('candidate')) return '#/portal';
+    const start = (CX.START_PAGES || {})[CX.db.settings.preferences.startPage];
+    return start && CX.allowed(start) ? start : CX.home();
+  };
+  CX.completeSignIn = (acc) => { CX.signIn(acc.role, acc.id); CX.toast('Signed in as ' + CX.ROLES[acc.role].label, 'Welcome back, ' + CX.me().first + '!'); location.hash = landing(); };
+
   CX.route('/login', { bare: true, crumbs: [['Sign in']], render(el) {
-    shell(el, '<div><h1 class="t-h1">Welcome back</h1><p class="c-2" style="margin:6px 0 0">Sign in to your Consultia workspace.</p></div>' +
-      '<form class="col gap-16" novalidate id="login-form">' + CX.f.input({ name: 'email', label: 'Work email', type: 'email', required: true, icon: 'mail', value: CX.db.settings.profile.email, autocomplete: 'username' }) +
+    if (CX.user()) { location.replace(CX.home()); return; }
+    shell(el, '<div><h1 class="t-h1">Welcome back</h1><p class="c-2" style="margin:6px 0 0">Sign in to Consultia. Your account decides which workspace opens.</p></div>' +
+      '<form class="col gap-16" novalidate id="login-form">' + CX.f.input({ name: 'email', label: 'Email', type: 'email', required: true, icon: 'mail', placeholder: 'name@company.com', autocomplete: 'username' }) +
       pwField('password', 'Password', 'Enter your password', 'current-password') + '<label class="check t-sm">' + '<input type="checkbox" name="remember" checked>' + 'Keep me signed in for 30 days</label>' +
       '<button class="btn btn-primary btn-block" type="submit" style="height:40px">Sign in</button><div class="or">or</div>' +
-      '<button class="btn btn-outline btn-block" type="button" id="sso" style="height:40px">' + I('shield', 16) + 'Continue with company SSO</button></form>' +
-      '<div class="alert info">' + I('info', 16) + '<div>Prototype: any email and a password of 8+ characters will sign you in.</div></div>' +
-      '<p class="t-sm c-3" style="margin:0;text-align:center">Don’t have an account? <a href="#/login" id="contact-admin">Contact your administrator</a></p>');
+      '<button class="btn btn-outline btn-block" type="button" id="sso" style="height:40px">' + I('shield', 16) + 'Staff: continue with company SSO</button></form>' +
+      '<div class="col gap-8"><div class="t-overline c-3">Demo accounts — click to fill</div>' +
+      DEMO.map(a => '<button type="button" class="select-card demo-acc" data-demo="' + a.role + '"><span class="ib ib-36 tone-' + a.tone + '">' + I(a.icon, 18) + '</span><span class="grow" style="text-align:left;min-width:0"><span class="row gap-8"><b class="t-sm">' + esc(CX.ROLES[a.role].label) + '</b><span class="t-cap c-3 truncate">' + esc(a.name) + '</span></span><span class="t-cap c-3" style="display:block">' + esc(a.what) + '</span></span>' + I('arrow-right', 16) + '</button>').join('') +
+      '<div class="t-cap c-3">Prototype: any password of 8+ characters is accepted.</div></div>' +
+      '<p class="t-sm c-3" style="margin:0;text-align:center">Looking for a job? <a href="#/register">Create a candidate account</a> · Staff? <a href="#/login" id="contact-admin">Request access</a></p>');
     bindReveal(el);
     const f = CX.$('#login-form', el); CX.liveClear(f);
-    f.addEventListener('submit', e => { e.preventDefault(); if (CX.validate(f)) { CX.toast('Signed in', 'Welcome back, ' + CX.db.settings.profile.first + '!'); location.hash = (CX.START_PAGES || {})[CX.db.settings.preferences.startPage] || '#/dashboard'; } });
-    CX.$('#sso', el).onclick = () => CX.modal({ title: 'Company single sign-on', icon: 'shield', body: CX.f.input({ name: 'domain', label: 'Company domain', value: 'consultia.io', required: true }) + '<p class="t-sm c-3" style="margin:0">You will be redirected to your identity provider (Microsoft Entra ID).</p>',
-      actions: [{ label: 'Cancel', close: true }, { label: 'Continue', cls: 'btn-primary', onClick: (close, r) => { if (CX.validate(r)) { close(); CX.toast('SSO verified', 'Signed in with Microsoft Entra ID.'); location.hash = '#/dashboard'; } } }] });
-    CX.$('#contact-admin', el).onclick = (e) => { e.preventDefault(); CX.modal({ title: 'Request access', icon: 'mail', body: '<p class="c-2" style="margin:0">Your workspace administrator is <b>Rami Toumi</b> (rami.toumi@consultia.io). Accounts are created by invitation.</p>' }); };
+    CX.on(el, 'click', '[data-demo]', (e, b) => { const a = DEMO.find(x => x.role === b.dataset.demo); f.email.value = a.email; f.password.value = 'Demo@2026'; CX.$$('.demo-acc', el).forEach(x => x.classList.toggle('active', x === b)); f.querySelector('[type=submit]').focus(); });
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      let acc = null;
+      if (CX.validate(f, fail => { if (f.email.value && !(acc = CX.accountFor(f.email.value))) fail(f.email, 'No account uses this email. Candidates can create one below.'); })) CX.completeSignIn(acc);
+    });
+    CX.$('#sso', el).onclick = () => CX.modal({ title: 'Company single sign-on', icon: 'shield', sub: 'For HR managers and managers.', body: '<form novalidate>' + CX.f.input({ name: 'email', label: 'Work email', type: 'email', value: f.email.value, required: true, placeholder: 'name@consultia.io' }) + '</form><p class="t-sm c-3" style="margin:0">You will be redirected to your identity provider (Microsoft Entra ID).</p>',
+      actions: [{ label: 'Cancel', close: true }, { label: 'Continue', cls: 'btn-primary', onClick: (close, r) => { const ff = CX.$('form', r); let acc = null; if (CX.validate(ff, fail => { acc = CX.accountFor(ff.email.value); if (ff.email.value && (!acc || acc.role === 'candidate')) fail(ff.email, 'SSO is available for Consultia staff accounts only.'); })) { close(); CX.completeSignIn(acc); } } }] });
+    CX.$('#contact-admin', el).onclick = (e) => { e.preventDefault(); CX.modal({ title: 'Request staff access', icon: 'mail', body: '<p class="c-2" style="margin:0">HR manager and manager accounts are created by invitation. Ask your administrator, <b>Rami Toumi</b> (rami.toumi@consultia.io), or an HR manager to invite you from Settings › Company &amp; team.</p>' }); };
+  } });
+
+  /* candidate self-registration */
+  CX.route('/register', { bare: true, crumbs: [['Create account']], render(el) {
+    const rules = [['At least 8 characters', v => v.length >= 8], ['One uppercase letter', v => /[A-Z]/.test(v)], ['One number', v => /\d/.test(v)]];
+    shell(el, '<a class="back-link" href="#/login">' + I('arrow-left', 16) + 'Back to sign in</a><div><h1 class="t-h1">Create your candidate account</h1><p class="c-2" style="margin:6px 0 0">Apply to open positions, follow your applications and manage your interviews.</p></div>' +
+      '<form class="form-grid" novalidate id="reg">' + CX.f.input({ name: 'first', label: 'First name', required: true, autocomplete: 'given-name' }) + CX.f.input({ name: 'last', label: 'Last name', required: true, autocomplete: 'family-name' }) +
+      CX.f.input({ name: 'email', label: 'Email', type: 'email', required: true, icon: 'mail', autocomplete: 'email', span: 'all' }) +
+      CX.f.input({ name: 'title', label: 'Current or desired role', required: true, placeholder: 'e.g. Data Engineer', span: 'all' }) +
+      '<div class="span-all">' + pwField('pw', 'Password', 'Create a password', 'new-password') + '<div class="t-cap c-3 mt-4">' + rules.map(r => r[0]).join(' · ') + '</div></div>' +
+      '<label class="check t-sm span-all"><input type="checkbox" name="terms" required>I accept the terms of use and the processing of my data for recruitment purposes.</label><span class="err span-all" id="terms-err"></span>' +
+      '<button class="btn btn-primary btn-block span-all" type="submit" style="height:40px">Create account</button></form>');
+    bindReveal(el);
+    const f = CX.$('#reg', el); CX.liveClear(f);
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      CX.$('#terms-err', el).textContent = '';
+      const ok = CX.validate(f, fail => {
+        if (f.email.value && CX.accountFor(f.email.value)) fail(f.email, 'An account already uses this email. Sign in instead.');
+        if (f.pw.value && rules.some(r => !r[1](f.pw.value))) fail(f.pw, 'Password must have 8+ characters, an uppercase letter and a number.');
+      });
+      if (!f.terms.checked) { CX.$('#terms-err', el).textContent = 'Please accept the terms to continue.'; return; }
+      if (!ok) return;
+      const d = CX.db, c = { id: CX.nextId(d.candidates), first: f.first.value.trim(), last: f.last.value.trim(), title: f.title.value.trim(), location: '', experience: 0, skills: [], source: 'Careers page', createdAt: CX.TODAY,
+        email: f.email.value.trim().toLowerCase(), phone: '', status: 'Active', comments: [], cvFile: '', summary: '', education: [], jobs: [], selfRegistered: true };
+      d.candidates.unshift(c);
+      d.activity.unshift({ icon: 'user-plus', tone: 'accent', text: CX.fullName(c) + ' created a candidate account', sub: c.title + ' · just now' });
+      CX.notify('hr', { icon: 'user-plus', tone: 'accent', title: 'New candidate registered', text: CX.fullName(c) + ' · ' + c.title, href: '#/candidates/' + c.id });
+      CX.signIn('candidate', c.id); CX.save();
+      CX.toast('Account created', 'Complete your profile so we can match you to the right jobs.');
+      location.hash = '#/portal/profile';
+    });
   } });
 
   CX.route('/forgot', { bare: true, crumbs: [['Forgot password']], render(el) {
@@ -72,6 +136,10 @@
   } });
 
   CX.route('/404', { crumbs: [['Page not found']], render(el) {
-    el.innerHTML = '<div class="card" style="margin-top:40px">' + CX.empty('search', 'Page not found', 'The page or record you’re looking for doesn’t exist or was deleted.', '<a class="btn btn-primary" href="#/dashboard">' + I('dashboard', 16) + 'Back to dashboard</a>') + '</div>';
+    el.innerHTML = '<div class="card" style="margin-top:40px">' + CX.empty('search', 'Page not found', 'The page or record you’re looking for doesn’t exist or was deleted.', '<a class="btn btn-primary" href="' + CX.home() + '">' + I('home', 16) + 'Back to home</a>') + '</div>';
+  } });
+
+  CX.route('/403', { crumbs: [['Access denied']], render(el) {
+    el.innerHTML = '<div class="card" style="margin-top:40px">' + CX.empty('lock', 'You don’t have access to this page', 'Your ' + esc(CX.ROLES[CX.role()].label) + ' account can’t open this area. Ask an administrator if you need it.', '<a class="btn btn-primary" href="' + CX.home() + '">' + I('home', 16) + 'Back to home</a>') + '</div>';
   } });
 })();

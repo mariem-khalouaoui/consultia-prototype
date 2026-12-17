@@ -1,7 +1,7 @@
 /* Insights › Reports & Analytics — six report tabs computed from the store for a chosen date range, CSV export, print-to-PDF, scheduled reports. */
 (function () {
   const I = (n, s) => CX.icon(n, s), esc = CX.esc, S = CX.svc;
-  const TABS = [{ id: 'recruitment', label: 'Recruitment' }, { id: 'candidates', label: 'Candidates' }, { id: 'matching', label: 'Matching performance' }, { id: 'missions', label: 'Missions' }, { id: 'utilization', label: 'Consultant utilization' }, { id: 'satisfaction', label: 'Client satisfaction' }];
+  const ALL_TABS = [{ id: 'recruitment', label: 'Recruitment' }, { id: 'candidates', label: 'Candidates' }, { id: 'matching', label: 'Matching performance' }, { id: 'missions', label: 'Missions' }, { id: 'utilization', label: 'Consultant utilization' }, { id: 'satisfaction', label: 'Client satisfaction' }];
   const PRESETS = [['30d', 'Last 30 days', 30], ['90d', 'Last quarter', 90], ['6m', 'Last 6 months', 182], ['12m', 'Last 12 months', 365], ['custom', 'Custom range', 0]];
   const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)'];
 
@@ -84,7 +84,8 @@
   };
 
   CX.route('/reports', { nav: 'reports', crumbs: [['Insights', '#/reports'], ['Reports & Analytics']], render(el, ctx) {
-    const q = ctx.query, tab = TABS.some(t => t.id === q.tab) ? q.tab : 'recruitment', preset = q.range || '12m';
+    const TABS = ALL_TABS.filter(t => CX.can('report.' + t.id));
+    const q = ctx.query, tab = TABS.some(t => t.id === q.tab) ? q.tab : TABS[0].id, preset = q.range || '12m';
     let from = q.from, to = q.to || CX.TODAY;
     if (preset !== 'custom' || !from) { const p = PRESETS.find(x => x[0] === preset) || PRESETS[3]; from = CX.addDays(CX.TODAY, -(p[2] || 365)); to = CX.TODAY; }
     const rep = build[tab](from, to);
@@ -104,11 +105,11 @@
     f.addEventListener('submit', e => { e.preventDefault(); if (CX.validate(f)) go({ range: 'custom', from: f.from.value, to: f.to.value }); });
     CX.$('#csv', el).onclick = () => { CX.downloadCSV('report-' + tab + '-' + from + '_' + to + '.csv', rep.csv.header, rep.csv.rows); CX.toast('Export ready', rep.csv.rows.length + ' rows · report-' + tab + '.csv'); };
     CX.$('#pdf', el).onclick = () => window.print();
-    const manage = () => CX.modal({ title: 'Scheduled reports', icon: 'clock', body: (CX.db.settings.scheduledReports || []).map((s, i) => '<div class="list-item"><div class="cell-title grow"><b>' + esc(TABS.find(t => t.id === s.tab).label) + ' · ' + esc(s.freq) + '</b><span>to ' + esc(s.email) + ' · ' + s.format + '</span></div><button type="button" class="icon-btn ghost sm" data-rm-s="' + i + '" aria-label="Delete schedule">' + I('trash', 14) + '</button></div>').join('') || '<p class="c-2" style="margin:0">No scheduled reports.</p>',
+    const manage = () => CX.modal({ title: 'Scheduled reports', icon: 'clock', body: (CX.db.settings.scheduledReports || []).map((s, i) => '<div class="list-item"><div class="cell-title grow"><b>' + esc(ALL_TABS.find(t => t.id === s.tab).label) + ' · ' + esc(s.freq) + '</b><span>to ' + esc(s.email) + ' · ' + s.format + '</span></div><button type="button" class="icon-btn ghost sm" data-rm-s="' + i + '" aria-label="Delete schedule">' + I('trash', 14) + '</button></div>').join('') || '<p class="c-2" style="margin:0">No scheduled reports.</p>',
       onMount: (root, close) => CX.on(root, 'click', '[data-rm-s]', (e, b) => { CX.db.settings.scheduledReports.splice(+b.dataset.rmS, 1); CX.save(); close(); CX.toast('Schedule deleted', null, 'info'); CX.router.render(); }) });
     const ml = CX.$('#schl', el); if (ml) ml.onclick = manage;
     CX.$('#sch', el).onclick = () => CX.modal({ title: 'Schedule this report', icon: 'clock', sub: 'Sent automatically by email.', body: '<form novalidate class="form-grid">' + CX.f.select({ name: 'tab', label: 'Report', value: tab, options: TABS.map(t => ({ value: t.id, label: t.label })) }) + CX.f.select({ name: 'freq', label: 'Frequency', value: 'Weekly', options: ['Daily', 'Weekly', 'Monthly'] }) +
-      CX.f.input({ name: 'email', label: 'Recipients', type: 'email', value: CX.db.settings.profile.email, required: true, span: 'all' }) + CX.f.select({ name: 'format', label: 'Format', value: 'CSV', options: ['CSV', 'PDF'] }) + '</form>',
+      CX.f.input({ name: 'email', label: 'Recipients', type: 'email', value: CX.me().email, required: true, span: 'all' }) + CX.f.select({ name: 'format', label: 'Format', value: 'CSV', options: ['CSV', 'PDF'] }) + '</form>',
       actions: [{ label: 'Cancel', close: true }, { label: 'Schedule', cls: 'btn-primary', onClick: (close, root) => { const ff = CX.$('form', root); if (!CX.validate(ff)) return; const v = CX.formData(ff); (CX.db.settings.scheduledReports = CX.db.settings.scheduledReports || []).push(v); CX.save(); close(); CX.toast('Report scheduled', TABS.find(t => t.id === v.tab).label + ' · ' + v.freq + ' to ' + v.email); CX.router.render(); } }] });
   } });
 })();

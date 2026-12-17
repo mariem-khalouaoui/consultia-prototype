@@ -95,7 +95,7 @@
       const rec = Object.assign({ id: CX.nextId(d.assignments), role: v.role, createdAt: CX.TODAY, createdBy: CX.me().name, notes: v.notes }, a);
       d.assignments.push(rec);
       d.activity.unshift({ icon: 'link', tone: 'brand', text: CX.fullName(k) + ' assigned to ' + m.title, sub: 'From ' + CX.fmtDate(a.start) + ' · just now' });
-      d.notifications.unshift({ id: CX.nextId(d.notifications), icon: 'link', tone: 'success', title: CX.fullName(k) + ' assigned', text: m.title + ' · from ' + CX.fmtDate(a.start, true), time: 'just now', read: false, href: '#/assignments/' + rec.id });
+      d.notifications.unshift({ id: CX.nextId(d.notifications), aud: 'manager', icon: 'link', tone: 'success', title: CX.fullName(k) + ' assigned', text: m.title + ' · from ' + CX.fmtDate(a.start, true), time: 'just now', read: false, href: '#/assignments/' + rec.id });
       CX.save(); CX.toast('Consultant assigned', CX.fullName(k) + ' → ' + m.title + (issues.length ? ' (' + CX.plural(issues.length, 'warning') + ')' : '')); CX.go('#/assignments/' + rec.id);
     });
   } });

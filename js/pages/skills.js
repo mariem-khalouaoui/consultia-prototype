@@ -46,7 +46,7 @@
       const s = CX.find('skills', b.dataset.id), u = usage(s);
       if (b.dataset.act === 'edit') skillModal(s, () => CX.router.render());
       else if (b.dataset.act === 'who') {
-        const people = d.candidates.map(c => ({ c, t: 'Candidate', h: '#/candidates/' + c.id })).concat(d.consultants.map(c => ({ c, t: 'Consultant', h: '#/consultants/' + c.id }))).filter(x => x.c.skills.some(k => k[0] === s.id))
+        const people = (CX.allowed('#/candidates') ? d.candidates.map(c => ({ c, t: 'Candidate', h: '#/candidates/' + c.id })) : []).concat(CX.allowed('#/consultants') ? d.consultants.map(c => ({ c, t: 'Consultant', h: '#/consultants/' + c.id })) : []).filter(x => x.c.skills.some(k => k[0] === s.id))
           .map(x => Object.assign(x, { lvl: x.c.skills.find(k => k[0] === s.id)[1] })).sort((a, b2) => b2.lvl - a.lvl);
         CX.modal({ title: 'People with ' + s.name, sub: people.length + ' profiles', icon: 'users', body: people.length ? people.map(x => '<a class="list-item" style="color:inherit;text-decoration:none" href="' + x.h + '">' + CX.person(CX.fullName(x.c), x.t + ' · ' + x.c.title, x.c.id) + '<span class="grow"></span><span class="t-cap c-3">' + CX.LEVELS[x.lvl] + '</span>' + CX.prof(x.lvl) + '</a>').join('') : '<p class="c-2" style="margin:0">Nobody has this skill yet.</p>' });
       } else if (b.dataset.act === 'del') {
